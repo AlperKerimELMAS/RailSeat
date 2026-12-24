@@ -1,0 +1,8 @@
+1;Amsterdam
+2;Rotterdam
+3;Brussels
+4;Lille
+5;Amiens
+6;Paris
+7;Cologne
+8;Koblenz
