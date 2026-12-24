@@ -12,7 +12,7 @@ public class RailwayDB {
     }
 
     // Returns number of tables existing after the execution of this method
-    int createTables() {
+    public int createTables() {
         List<String> sqls = new ArrayList<>();
 
         sqls.add("""
@@ -98,6 +98,34 @@ public class RailwayDB {
                     count++;
                 } catch (SQLException e) {
                     System.err.println("Required table could not be created. " + e.getMessage());
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Statement could not be created. " + e.getMessage());
+        }
+        return count;
+    }
+
+    // Returns the number of missing tables after execution
+    public int dropTables() {
+        List<String> sqls = new ArrayList<>();
+
+        sqls.add("DROP TABLE IF EXISTS Tickets");
+        sqls.add("DROP TABLE IF EXISTS Passengers");
+        sqls.add("DROP TABLE IF EXISTS TripStops");
+        sqls.add("DROP TABLE IF EXISTS Trips");
+        sqls.add("DROP TABLE IF EXISTS Seats");
+        sqls.add("DROP TABLE IF EXISTS Trains");
+        sqls.add("DROP TABLE IF EXISTS Stations");
+
+        int count = 0;
+        try (Statement st = connection.createStatement()) {
+            for (String sql : sqls) {
+                try {
+                    st.executeUpdate(sql);
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println("The table could not be dropped. " + e.getMessage());
                 }
             }
         } catch (SQLException e) {

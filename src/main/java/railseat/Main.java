@@ -7,9 +7,9 @@ public class Main {
     private static final String password = System.getenv("RAILSEAT_DB_PASSWORD");
     public static void main(String[] args) {
         try(Connection connection = DriverManager.getConnection(url, username, password)) {
-            RailwayDB rdb = new RailwayDB(connection);
-            rdb.createTables();
-            
+            Tui ui = new Tui(connection);
+            ui.run();
+
         } catch(SQLException e) {
             System.err.println("Connection could not be created. " + e.getMessage());
         }
