@@ -1,0 +1,297 @@
+package railseat;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public class RailSeatDB {
+    private Connection connection;
+
+    public RailSeatDB(Connection connection) {
+        this.connection = connection;
+    }
+
+    // Returns number of tables existing after the execution of this method
+    public int createTables() {
+        List<String> sqls = new ArrayList<>();
+
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS Stations (
+                    StationID INT PRIMARY KEY,
+                    stationName VARCHAR(50) UNIQUE NOT NULL
+                )
+                """);
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS Trains (
+                    TrainID INT PRIMARY KEY,
+                    trainName VARCHAR(50) NOT NULL
+                )
+                """);
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS Seats (
+                    TrainID INT,
+                    seatNo INT,
+                    seatClass VARCHAR(10) NOT NULL,
+                    PRIMARY KEY(TrainID, seatNo),
+                    FOREIGN KEY(TrainID) REFERENCES Trains(TrainID),
+                    CHECK (seatClass IN ('business', 'standard'))
+                )
+                """);
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS Trips(
+                    TripID INT PRIMARY KEY,
+                    TrainID INT NOT NULL,
+                    tripStatus VARCHAR(10) NOT NULL,
+                    FOREIGN KEY(TrainID) REFERENCES Trains(TrainID),
+                    CHECK (tripStatus IN ('scheduled', 'cancelled'))
+                )
+                """);
+
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS TripStops(
+                    TripID INT,
+                    stopOrder INT,
+                    StationID INT NOT NULL,
+                    arrivalTime DATETIME,
+                    departureTime DATETIME,
+                    km INT NOT NULL,
+                    PRIMARY KEY(TripID, stopOrder),
+                    FOREIGN KEY(TripID) REFERENCES Trips(TripID),
+                    FOREIGN KEY(StationID) REFERENCES Stations(StationID),
+                    CHECK (km >= 0),
+                    CHECK (stopOrder >= 1),
+                    CHECK (arrivalTime IS NOT NULL OR departureTime IS NOT NULL),
+                    UNIQUE(TripID, StationID)
+                )
+                """);
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS Passengers(
+                    PassengerID INT PRIMARY KEY,
+                    fullName VARCHAR(100) NOT NULL,
+                    email VARCHAR(100) UNIQUE NOT NULL
+                )
+                """);
+        sqls.add("""
+                CREATE TABLE IF NOT EXISTS Tickets(
+                    TicketID INT AUTO_INCREMENT PRIMARY KEY,
+                    TripID INT NOT NULL,
+                    PassengerID INT NOT NULL,
+                    seatNo INT NOT NULL,
+                    fromOrder INT NOT NULL,
+                    toOrder INT NOT NULL,
+                    price DECIMAL(8,2) NOT NULL,
+                    ticketStatus VARCHAR(10) NOT NULL,
+                    bookedAt DATETIME NOT NULL,
+                    FOREIGN KEY(PassengerID) REFERENCES Passengers(PassengerID),
+                    FOREIGN KEY(TripID, fromOrder) REFERENCES TripStops(TripID, stopOrder),
+                    FOREIGN KEY(TripID, toOrder) REFERENCES TripStops(TripID, stopOrder),
+                    CHECK (ticketStatus IN ('active', 'cancelled')),
+                    CHECK (fromOrder < toOrder),
+                    CHECK (price >= 0)
+                )
+                """);
+        int count = 0;
+        try (Statement st = connection.createStatement()) {
+            for (String sql : sqls) {
+                try {
+                    st.executeUpdate(sql);
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println("Required table could not be created. " + e.getMessage());
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Statement could not be created. " + e.getMessage());
+        }
+        return count;
+    }
+
+    // Returns the number of missing tables after execution
+    public int dropTables() {
+        List<String> sqls = new ArrayList<>();
+
+        sqls.add("DROP TABLE IF EXISTS Tickets");
+        sqls.add("DROP TABLE IF EXISTS Passengers");
+        sqls.add("DROP TABLE IF EXISTS TripStops");
+        sqls.add("DROP TABLE IF EXISTS Trips");
+        sqls.add("DROP TABLE IF EXISTS Seats");
+        sqls.add("DROP TABLE IF EXISTS Trains");
+        sqls.add("DROP TABLE IF EXISTS Stations");
+
+        int count = 0;
+        try (Statement st = connection.createStatement()) {
+            for (String sql : sqls) {
+                try {
+                    st.executeUpdate(sql);
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println("The table could not be dropped. " + e.getMessage());
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Statement could not be created. " + e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertStations(List<Station> sList) {
+        String sql = "INSERT INTO Stations(StationID, stationName) VALUES (?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (Station st : sList) {
+                try {
+                    ps.setInt(1, st.getStationID());
+                    ps.setString(2, st.getStationName());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertTrains(List<Train> tList) {
+        String sql = "INSERT INTO Trains(TrainID, trainName) VALUES (?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (Train tr : tList) {
+                try {
+                    ps.setInt(1, tr.getTrainID());
+                    ps.setString(2, tr.getTrainName());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertSeats(List<Seat> sList) {
+        String sql = "INSERT INTO Seats(TrainID, seatNo, seatClass) VALUES (?, ?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (Seat st : sList) {
+                try {
+                    ps.setInt(1, st.getTrainID());
+                    ps.setInt(2, st.getSeatNo());
+                    ps.setString(3, st.getSeatClass());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertTrips(List<Trip> tList) {
+        String sql = "INSERT INTO Trips(TripID, TrainID, tripStatus) VALUES (?, ?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (Trip t : tList) {
+                try {
+                    ps.setInt(1, t.getTripID());
+                    ps.setInt(2, t.getTrainID());
+                    ps.setString(3, t.getTripStatus());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertTripStops(List<TripStop> tsList) {
+        String sql = "INSERT INTO TripStops(TripID, stopOrder, StationID, arrivalTime, departureTime, km) VALUES (?, ?, ?, ?, ?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (TripStop ts : tsList) {
+                try {
+                    ps.setInt(1, ts.getTripID());
+                    ps.setInt(2, ts.getStopOrder());
+                    ps.setInt(3, ts.getStationID());
+                    ps.setObject(4, ts.getArrivalTime());
+                    ps.setObject(5, ts.getDepartureTime());
+                    ps.setInt(6, ts.getKm());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertPassengers(List<Passenger> pList) {
+        String sql = "INSERT INTO Passengers(PassengerID, fullName, email) VALUES (?, ?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (Passenger p : pList) {
+                try {
+                    ps.setInt(1, p.getPassengerID());
+                    ps.setString(2, p.getFullName());
+                    ps.setString(3, p.getEmail());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+
+    public int insertTickets(List<Ticket> tList) {
+        String sql = "INSERT INTO Tickets(TicketID, TripID, PassengerID, seatNo, fromOrder, toOrder, price, ticketStatus, bookedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            for (Ticket t : tList) {
+                try {
+                    ps.setInt(1, t.getTicketID());
+                    ps.setInt(2, t.getTripID());
+                    ps.setInt(3, t.getPassengerID());
+                    ps.setInt(4, t.getSeatNo());
+                    ps.setInt(5, t.getFromOrder());
+                    ps.setInt(6, t.getToOrder());
+                    ps.setBigDecimal(7, t.getPrice());
+                    ps.setString(8, t.getTicketStatus());
+                    ps.setObject(9, t.getBookedAt());
+                    ps.executeUpdate();
+                    count++;
+                } catch (SQLException e) {
+                    System.err.println(e.getMessage());
+                    continue;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return count;
+    }
+}
