@@ -1,6 +1,7 @@
 package railseat;
 
 import java.sql.*;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -293,5 +294,31 @@ public class RailSeatDB {
             System.err.println(e.getMessage());
         }
         return count;
+    }
+
+    public List<QueryHelper.Timetable> getTimetable(int tripID) {
+        List<QueryHelper.Timetable> list = new ArrayList<>();
+        String sql = """
+                    SELECT T.stopOrder AS StopOrder, S.stationName AS StationName, T.arrivalTime AS ArrivalTime, T.departureTime AS DepartureTime, T.km AS Dist
+                    FROM TripStops T, Stations S
+                    WHERE T.TripID = ? AND T.StationID = S.StationID
+                    ORDER BY T.stopOrder ASC
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, tripID);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int stopOrder = rs.getInt("StopOrder");
+                    String stationName = rs.getString("StationName");
+                    LocalDateTime arrTime = rs.getObject("ArrivalTime", LocalDateTime.class);
+                    LocalDateTime depTime = rs.getObject("DepartureTime", LocalDateTime.class);
+                    int dist = rs.getInt("Dist");
+                    list.add(new QueryHelper.Timetable(stopOrder, stationName, arrTime, depTime, dist));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return list;
     }
 }
