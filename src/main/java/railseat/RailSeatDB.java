@@ -1,6 +1,8 @@
 package railseat;
 
+import java.math.BigDecimal;
 import java.sql.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -314,6 +316,35 @@ public class RailSeatDB {
                     LocalDateTime depTime = rs.getObject("DepartureTime", LocalDateTime.class);
                     int dist = rs.getInt("Dist");
                     list.add(new QueryHelper.Timetable(stopOrder, stationName, arrTime, depTime, dist));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return list;
+    }
+
+    public List<QueryHelper.TripSearch> searchTrips(int fromStationID, int toStationID, LocalDate date) {
+        List<QueryHelper.TripSearch> list = new ArrayList<>();
+        String sql = """
+                    SELECT T.TripID AS tripID, TR.trainName AS trainName, T1.departureTime AS depTime, T2.arrivalTime AS arrTime, TIMESTAMPDIFF(MINUTE, T1.departureTime, T2.arrivalTime) AS duration, (1.50 * (T2.km - T1.km)) AS price
+                    FROM Trains TR, Trips T, TripStops T1, TripStops T2
+                    WHERE TR.TrainID = T.TrainID AND T.TripID = T1.TripID AND T1.TripID = T2.TripID AND T.tripStatus = 'scheduled' AND T1.StationID = ? AND T2.StationID = ? AND T1.stopOrder < T2.stopOrder AND DATE(T1.departureTime) = ?
+                    ORDER BY T1.departureTime ASC, T.TripID ASC
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, fromStationID);
+            ps.setInt(2, toStationID);
+            ps.setObject(3, date);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int tripID = rs.getInt("tripID");
+                    String trainName = rs.getString("trainName");
+                    LocalDateTime depTime = rs.getObject("depTime", LocalDateTime.class);
+                    LocalDateTime arrTime = rs.getObject("arrTime", LocalDateTime.class);
+                    int duration = rs.getInt("duration");
+                    BigDecimal price = rs.getBigDecimal("price");
+                    list.add(new QueryHelper.TripSearch(tripID, trainName, depTime, arrTime, duration, price));
                 }
             }
         } catch (SQLException e) {

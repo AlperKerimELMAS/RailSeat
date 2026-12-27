@@ -11,4 +11,13 @@ public class QueryHelper {
             LocalDateTime departureTime,
             int dist) {
     }
+
+    public record TripSearch(
+            int tripID,
+            String trainName,
+            LocalDateTime depTime,
+            LocalDateTime arrTime,
+            int duration,
+            BigDecimal price) {
+    }
 }
