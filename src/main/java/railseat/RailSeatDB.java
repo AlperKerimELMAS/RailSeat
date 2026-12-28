@@ -352,4 +352,33 @@ public class RailSeatDB {
         }
         return list;
     }
+
+    public List<QueryHelper.PassengerTicket> getPassengerTickets(int passengerID) {
+        List<QueryHelper.PassengerTicket> list = new ArrayList<>();
+        String sql = """
+                        SELECT T.TicketID AS ticketID, SDEP.stationName AS depStationName, SARR.stationName AS arrStationName, DEP.departureTime AS depTime, T.seatNo AS seatNo, T.price AS price, T.ticketStatus AS ticketStatus
+                        FROM Tickets T, TripStops DEP, TripStops ARR, Stations SDEP, Stations SARR
+                        WHERE T.PassengerID = ? AND T.TripID = DEP.TripID AND DEP.TripID = ARR.TripID AND T.fromOrder = DEP.stopOrder AND T.toOrder = ARR.stopOrder AND SDEP.StationID = DEP.StationID AND SARR.StationID = ARR.StationID
+                        ORDER BY DEP.departureTime ASC, T.TicketID ASC
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, passengerID);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int ticketID = rs.getInt("ticketID");
+                    String depStationName = rs.getString("depStationName");
+                    String arrStationName = rs.getString("arrStationName");
+                    LocalDateTime depTime = rs.getObject("depTime", LocalDateTime.class);
+                    int seatNo = rs.getInt("seatNo");
+                    BigDecimal price = rs.getBigDecimal("price");
+                    String ticketStatus = rs.getString("ticketStatus");
+                    list.add(new QueryHelper.PassengerTicket(ticketID, depStationName, arrStationName, depTime, seatNo,
+                            price, ticketStatus));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return list;
+    }
 }
