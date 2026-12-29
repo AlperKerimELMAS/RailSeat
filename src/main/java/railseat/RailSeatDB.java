@@ -381,4 +381,55 @@ public class RailSeatDB {
         }
         return list;
     }
+
+    public List<QueryHelper.BasicSeat> getAvailableSeats(int tripID, int fromOrder, int toOrder) {
+        List<QueryHelper.BasicSeat> list = new ArrayList<>();
+        String sql = """
+                    SELECT S.seatNo AS seatNo, S.seatClass AS seatClass
+                    FROM Trips T, Seats S
+                    WHERE T.TripID = ? AND T.TrainID = S.TrainID AND T.tripStatus = 'scheduled' AND S.seatNo NOT IN (
+                        SELECT T1.seatNo
+                        FROM Tickets T1
+                        WHERE T1.TripID = T.TripID AND (T1.fromOrder < ? AND T1.toOrder > ?) AND T1.ticketStatus = 'active'
+                    )
+                    ORDER BY S.seatNo ASC
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, tripID);
+            ps.setInt(2, toOrder);
+            ps.setInt(3, fromOrder);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int seatNo = rs.getInt("seatNo");
+                    String seatClass = rs.getString("seatClass");
+                    list.add(new QueryHelper.BasicSeat(seatNo, seatClass));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return list;
+    }
+
+    public List<QueryHelper.TripRevenue> getTripRevenues() {
+        List<QueryHelper.TripRevenue> list = new ArrayList<>();
+        String sql = """
+                        SELECT Tr.TripID AS tripID, COUNT(T.TicketID) AS count, COALESCE(SUM(T.price),0) AS revenue
+                        FROM Trips Tr LEFT OUTER JOIN Tickets T ON Tr.TripID = T.TripID AND T.ticketStatus = 'active'
+                        GROUP BY Tr.TripID
+                        ORDER BY COALESCE(SUM(T.price),0) DESC, Tr.TripID ASC
+                """;
+        try (Statement st = connection.createStatement();
+                ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                int tripID = rs.getInt("tripID");
+                int count = rs.getInt("count");
+                BigDecimal revenue = rs.getBigDecimal("revenue");
+                list.add(new QueryHelper.TripRevenue(tripID, count, revenue));
+            }
+        } catch (SQLException e) {
+            System.err.println(e.getMessage());
+        }
+        return list;
+    }
 }

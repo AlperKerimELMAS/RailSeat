@@ -30,4 +30,15 @@ public class QueryHelper {
                         BigDecimal price,
                         String ticketStatus) {
         }
+
+        public record BasicSeat(
+                        int seatNo,
+                        String seatClass) {
+        }
+
+        public record TripRevenue(
+                        int tripID,
+                        int numOfTickets,
+                        BigDecimal revenue) {
+        }
 }
